@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.mivor7.stats",
+  "name": "System monitor",
+  "version": "1.2.0",
+  "author": "m",
+  "license": "MIT",
+  "description": "Minimal CPU, GPU, memory, and storage monitor for the top bar with a system telemetry popup",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "System monitor",
+    "description": "Minimal CPU, GPU, memory, and storage telemetry",
+    "category": "System",
+    "defaultSection": "right",
+    "aliases": [
+      "stats",
+      "sysmon",
+      "system-monitor",
+      "cpu",
+      "gpu",
+      "ram",
+      "ssd"
+    ],
+    "allowMultiple": false,
+    "defaults": {
+      "intervalSec": 2
+    },
+    "schema": [
+      {
+        "key": "intervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "min": 1,
+        "max": 15,
+        "step": 1,
+        "defaultValue": 2
+      }
+    ]
+  }
+}

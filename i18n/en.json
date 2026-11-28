@@ -1,0 +1,30 @@
+{
+  "title": "System",
+  "cpu": "CPU",
+  "gpu": "GPU",
+  "memory": "Memory",
+  "storage": "Storage",
+  "shortCpu": "CPU",
+  "shortGpu": "GPU",
+  "shortRam": "RAM",
+  "miniCpu": "C",
+  "miniGpu": "G",
+  "miniRam": "R",
+  "openMonitor": "Activity monitor",
+  "usedOfTotal": "%1 / %2 GB",
+  "freeGb": "%1 GB free",
+  "swapGb": "Swap %1 GB",
+  "loadTriple": "Load %1 · %2 · %3",
+  "freqGhz": "%1 GHz",
+  "gpuFreqRange": "%1 / %2 MHz",
+  "gpuFreqMhz": "%1 MHz",
+  "threads": {
+    "one": "%1 thread",
+    "other": "%1 threads"
+  },
+  "uptimeDays": "UP %1D %2H",
+  "uptimeHours": "UP %1H %2M",
+  "uptimeMinutes": "UP %1M",
+  "uptimeLoad": "%1 · LOAD %2",
+  "tooltip": "CPU %1% · GPU %2% · RAM %3% · SSD %4%"
+}
