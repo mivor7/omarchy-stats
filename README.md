@@ -26,7 +26,7 @@ Removal deletes the installed plugin directory. It does not change other bar wid
 
 The refresh interval defaults to 2 seconds. Change `intervalSec` in the plugin's shell settings. The allowed range is 1 to 15 seconds.
 
-GPU support covers Intel i915/xe residency and AMD `gpu_busy_percent`.
+GPU support covers Intel i915/xe residency, AMD `gpu_busy_percent`, and NVIDIA (proprietary driver) through NVML (`libnvidia-ml.so.1`, loaded with `ctypes`).
 
 ## Dependencies
 

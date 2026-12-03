@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lightweight persistent system telemetry probe for io.github.mivor7.stats.
 
-Reads CPU, GPU (Intel i915/xe RC6 residency + clock, AMD gpu_busy_percent),
+Reads CPU, GPU (Intel i915/xe RC6 residency + clock, AMD gpu_busy_percent,
+NVIDIA via NVML),
 RAM, and SSD metrics directly from /proc, /sys, and os.statvfs() with zero
 per-sample subprocesses. Automatically exits via PR_SET_PDEATHSIG if the
 parent Quickshell process terminates or reloads.
@@ -89,6 +90,46 @@ def discover_gpu_name() -> str:
     return "GPU"
 
 
+class _NvmlUtil(ctypes.Structure):
+    _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+
+
+_NVML = {"lib": None, "handle": None}
+
+
+def discover_nvidia() -> dict:
+    """NVIDIA proprietary driver: no sysfs busy counter, so read NVML via ctypes."""
+    try:
+        lib = ctypes.CDLL("libnvidia-ml.so.1")
+        if lib.nvmlInit_v2() != 0:
+            return {}
+        handle = ctypes.c_void_p()
+        if lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(handle)) != 0:
+            return {}
+        name = "GPU"
+        buf = ctypes.create_string_buffer(96)
+        if lib.nvmlDeviceGetName(handle, buf, 96) == 0:
+            name = buf.value.decode("utf-8", "replace").replace("NVIDIA ", "", 1).strip()[:36] or "GPU"
+        max_mhz = ctypes.c_uint(0)
+        lib.nvmlDeviceGetMaxClockInfo(handle, 0, ctypes.byref(max_mhz))  # NVML_CLOCK_GRAPHICS
+        _NVML["lib"] = lib
+        _NVML["handle"] = handle
+        return {"kind": "nvml", "name": name, "max_mhz": int(max_mhz.value)}
+    except Exception:
+        return {}
+
+
+def sample_nvidia() -> tuple:
+    lib, handle = _NVML["lib"], _NVML["handle"]
+    if lib is None:
+        return 0.0, 0
+    util = _NvmlUtil()
+    pct = float(util.gpu) if lib.nvmlDeviceGetUtilizationRates(handle, ctypes.byref(util)) == 0 else 0.0
+    clk = ctypes.c_uint(0)
+    lib.nvmlDeviceGetClockInfo(handle, 0, ctypes.byref(clk))
+    return pct, int(clk.value)
+
+
 def discover_gpu() -> dict:
     for card in sorted(glob.glob("/sys/class/drm/card[0-9]*")):
         if "-" in os.path.basename(card):
@@ -133,6 +174,10 @@ def discover_gpu() -> dict:
                 "name": discover_gpu_name(),
             }
 
+    nv = discover_nvidia()
+    if nv:
+        return nv
+
     return {"kind": "none", "name": discover_gpu_name()}
 
 
@@ -148,6 +193,9 @@ def sample_gpu_raw(gpu_cfg: dict):
         act_mhz = max(0, read_int(gpu_cfg.get("act_freq_path", ""), 0))
         max_mhz = max(0, read_int(gpu_cfg.get("max_freq_path", ""), 0))
         return {"t_ms": now_ms, "rc6_ms": rc6_sum, "act_mhz": act_mhz, "max_mhz": max_mhz}
+    if kind == "nvml":
+        pct, act_mhz = sample_nvidia()
+        return {"t_ms": now_ms, "pct": pct, "act_mhz": act_mhz, "max_mhz": gpu_cfg.get("max_mhz", 0)}
     if kind == "busy_pct":
         pct = max(0, min(100, read_int(gpu_cfg.get("busy_path", ""), 0)))
         freq_hz = max(0, read_int(gpu_cfg.get("freq_hz_path", ""), 0))
@@ -171,7 +219,7 @@ def compute_gpu_metrics(gpu_cfg: dict, prev_raw: dict, curr_raw: dict) -> dict:
                 gpu_pct = awake_ratio * freq_scale * 100.0
             else:
                 gpu_pct = awake_ratio * 100.0
-    elif kind == "busy_pct":
+    elif kind in ("busy_pct", "nvml"):
         gpu_pct = curr_raw.get("pct", 0.0)
 
     return {
